@@ -290,9 +290,51 @@ export function normalizeGoalsState(raw: unknown): GoalsPersistedState {
     return createDefaultGoalsState();
   }
   const state = raw as Partial<GoalsPersistedState>;
+  const hiddenCategories = Array.isArray(state.hiddenCategories)
+    ? Array.from(
+        new Set(
+          state.hiddenCategories
+            .filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+            .map((c) => c.trim()),
+        ),
+      )
+    : undefined;
   return {
     goals: Array.isArray(state.goals) ? state.goals.map(normalizeGoal) : [],
+    ...(hiddenCategories && hiddenCategories.length > 0 ? { hiddenCategories } : {}),
   };
+}
+
+export function hideGoalCategoryOperation(
+  current: GoalsPersistedState,
+  categoryId: string,
+): GoalsPersistedState {
+  const id = categoryId.trim();
+  if (!id) return current;
+  const existing = current.hiddenCategories ?? [];
+  if (existing.some((c) => c.toLowerCase() === id.toLowerCase())) {
+    return current;
+  }
+  return {
+    ...current,
+    hiddenCategories: [...existing, id],
+  };
+}
+
+export function unhideGoalCategoryOperation(
+  current: GoalsPersistedState,
+  categoryId: string,
+): GoalsPersistedState {
+  const id = categoryId.trim().toLowerCase();
+  if (!id || !current.hiddenCategories?.length) return current;
+  const next = current.hiddenCategories.filter((c) => c.toLowerCase() !== id);
+  const rest: GoalsPersistedState = { ...current };
+  if (next.length > 0) {
+    rest.hiddenCategories = next;
+  } else {
+    delete rest.hiddenCategories;
+  }
+  return rest;
 }
 
 export function addGoalOperation(current: GoalsPersistedState, newGoal: Goal): GoalsPersistedState {

@@ -58,6 +58,7 @@ export interface TopicsPersistedState {
  */
 export interface GoalsPersistedState {
   goals: Goal[];
+  hiddenCategories?: string[];
 }
 
 /**

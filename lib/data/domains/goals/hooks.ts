@@ -20,6 +20,8 @@ import {
   moveMilestoneOperation,
   reorderMilestonesOperation,
   toggleGoalDoneOperation,
+  hideGoalCategoryOperation,
+  unhideGoalCategoryOperation,
   mapLegacyCategoryToNorthStar,
   type Goal,
   type GoalInput,
@@ -188,8 +190,23 @@ export function useGoalsData() {
     [mutation],
   );
 
+  const hideCategory = useCallback(
+    async (categoryId: string): Promise<void> => {
+      await mutation.mutateAsync((current) => hideGoalCategoryOperation(current, categoryId));
+    },
+    [mutation],
+  );
+
+  const unhideCategory = useCallback(
+    async (categoryId: string): Promise<void> => {
+      await mutation.mutateAsync((current) => unhideGoalCategoryOperation(current, categoryId));
+    },
+    [mutation],
+  );
+
   return {
     goals: state.goals,
+    hiddenCategories: state.hiddenCategories ?? [],
     isLoading,
     error,
     edition,
@@ -203,5 +220,7 @@ export function useGoalsData() {
     moveMilestone,
     reorderMilestones,
     toggleGoalDone,
+    hideCategory,
+    unhideCategory,
   };
 }

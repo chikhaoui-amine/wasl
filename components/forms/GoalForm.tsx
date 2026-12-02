@@ -41,8 +41,10 @@ function GoalFormInner({
   initialNorthStarId?: string;
   defaultTargetYear?: number;
 }) {
-  const { goals, addGoal, updateGoal, deleteGoal } = useGoalsData();
+  const { goals, hiddenCategories, addGoal, updateGoal, deleteGoal } = useGoalsData();
 
+  const hiddenSet = new Set(hiddenCategories.map((c) => c.toLowerCase()));
+  const currentGoalCat = (goal?.northStarId ?? goal?.category ?? "").toLowerCase();
   const userCategories = goals.filter((g) => g.type === "north_star");
   const categories = [
     ...userCategories.map((g) => ({
@@ -51,7 +53,9 @@ function GoalFormInner({
       color: g.customCategoryColor || "#b57edc",
     })),
     ...NORTH_STAR_PRESETS.filter(
-      (p) => !userCategories.some((u) => u.id === p.id || u.title.toLowerCase() === p.title.toLowerCase()),
+      (p) =>
+        (!hiddenSet.has(p.id.toLowerCase()) || p.id.toLowerCase() === currentGoalCat) &&
+        !userCategories.some((u) => u.id === p.id || u.title.toLowerCase() === p.title.toLowerCase()),
     ).map((p) => ({
       id: p.id,
       title: p.title,

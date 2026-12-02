@@ -374,6 +374,7 @@ export const GoalSchema = z.object({
 
 export const GoalsStateSchema = z.object({
   goals: z.array(GoalSchema),
+  hiddenCategories: z.array(z.string()).optional(),
 });
 
 // ============================================================

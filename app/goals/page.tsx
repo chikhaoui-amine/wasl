@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import {
   useGoalsData,
   NORTH_STAR_PRESETS,
@@ -58,7 +58,8 @@ const inYear = (g: Goal, year: number) => {
 };
 
 export default function GoalsPage() {
-  const { goals, addGoal, updateGoal, deleteGoal, toggleMilestone, toggleGoalDone } = useGoalsData();
+  const { goals, hiddenCategories, addGoal, updateGoal, deleteGoal, toggleMilestone, toggleGoalDone, hideCategory } =
+    useGoalsData();
 
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -74,6 +75,7 @@ export default function GoalsPage() {
   const userCategories = useMemo(() => goals.filter((g) => g.type === "north_star"), [goals]);
 
   const categories: CategoryMeta[] = useMemo(() => {
+    const hiddenSet = new Set(hiddenCategories.map((c) => c.toLowerCase()));
     const custom: CategoryMeta[] = userCategories.map((g) => ({
       id: g.id,
       title: g.title,
@@ -82,7 +84,9 @@ export default function GoalsPage() {
       sourceGoal: g,
     }));
     const presets: CategoryMeta[] = NORTH_STAR_PRESETS.filter(
-      (p) => !userCategories.some((u) => u.id === p.id || u.title.toLowerCase() === p.title.toLowerCase()),
+      (p) =>
+        !hiddenSet.has(p.id.toLowerCase()) &&
+        !userCategories.some((u) => u.id === p.id || u.title.toLowerCase() === p.title.toLowerCase()),
     ).map((p) => ({
       id: p.id,
       title: p.title,
@@ -90,7 +94,24 @@ export default function GoalsPage() {
       isUserCreated: false,
     }));
     return [...custom, ...presets];
-  }, [userCategories]);
+  }, [userCategories, hiddenCategories]);
+
+  const handleRemoveCategory = async (cat: CategoryMeta) => {
+    if (cat.isUserCreated && cat.sourceGoal) {
+      await deleteGoal(cat.sourceGoal.id);
+      const matchingPreset = NORTH_STAR_PRESETS.find(
+        (p) => p.id === cat.id || p.title.toLowerCase() === cat.title.toLowerCase(),
+      );
+      if (matchingPreset) {
+        await hideCategory(matchingPreset.id);
+      }
+    } else {
+      await hideCategory(cat.id);
+    }
+    if (selectedCategoryId === cat.id) {
+      setSelectedCategoryId(null);
+    }
+  };
 
   const outcomeGoals = useMemo(() => goals.filter(isOutcomeGoal), [goals]);
   const activeGoals = useMemo(
@@ -218,25 +239,43 @@ export default function GoalsPage() {
             const count = tabGoals.filter((g) => matchesCategory(g, cat.id)).length;
             const active = selectedCategoryId === cat.id;
             return (
-              <button
+              <span
                 key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategoryId(active ? null : cat.id)}
                 className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors",
+                  "group inline-flex shrink-0 items-center gap-1 rounded-full py-1 pl-3 pr-1.5 text-[12px] font-medium transition-colors",
                   active
                     ? "bg-accent text-accent-fg"
                     : "bg-surface-2/70 text-muted hover:bg-surface-2 hover:text-text",
                 )}
               >
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
-                <span>{cat.title}</span>
-                {count > 0 && (
-                  <span className={cn("text-[10.5px] tabular-nums", active ? "opacity-75" : "text-faint")}>
-                    {count}
-                  </span>
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId(active ? null : cat.id)}
+                  className="flex items-center gap-1.5 outline-none"
+                >
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
+                  <span>{cat.title}</span>
+                  {count > 0 && (
+                    <span className={cn("text-[10.5px] tabular-nums", active ? "opacity-75" : "text-faint")}>
+                      {count}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveCategory(cat)}
+                  aria-label={`Remove ${cat.title}`}
+                  title={`Remove ${cat.title}`}
+                  className={cn(
+                    "rounded-full p-0.5 transition-opacity",
+                    active
+                      ? "opacity-70 hover:opacity-100"
+                      : "opacity-45 hover:text-danger hover:opacity-100",
+                  )}
+                >
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              </span>
             );
           })}
 
@@ -362,6 +401,12 @@ export default function GoalsPage() {
         }}
         onDelete={async (existing) => {
           await deleteGoal(existing.id);
+          const matchingPreset = NORTH_STAR_PRESETS.find(
+            (p) => p.id === existing.id || p.title.toLowerCase() === existing.title.toLowerCase(),
+          );
+          if (matchingPreset) {
+            await hideCategory(matchingPreset.id);
+          }
           if (selectedCategoryId === existing.id) setSelectedCategoryId(null);
           setCategoryModal(null);
         }}

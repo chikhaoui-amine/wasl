@@ -17,6 +17,8 @@ export {
   moveMilestoneOperation,
   reorderMilestonesOperation,
   toggleGoalDoneOperation,
+  hideGoalCategoryOperation,
+  unhideGoalCategoryOperation,
   quarterBounds,
   monthBounds,
   yearBounds,

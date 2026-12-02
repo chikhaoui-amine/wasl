@@ -38,6 +38,9 @@ import {
   deleteMilestoneOperation,
   moveMilestoneOperation,
   toggleGoalDoneOperation,
+  hideGoalCategoryOperation,
+  unhideGoalCategoryOperation,
+  normalizeGoalsState,
   goalProgress,
   trackState,
   mapLegacyCategoryToNorthStar,
@@ -282,5 +285,29 @@ describe("Goals Domain — Adapter Integration, Serialization & Trash Bridge", (
 
     const doc = await localAdapter.getStore("lifeos-goals");
     expect(doc?.state.goals.some((g: Goal) => g.id === createdGoal.id)).toBe(true);
+  });
+
+  it("hides and unhides preset goal categories and persists them", async () => {
+    const base: GoalsPersistedState = { goals: [] };
+    const hidden = hideGoalCategoryOperation(base, "health_fitness");
+    expect(hidden.hiddenCategories).toEqual(["health_fitness"]);
+    expect(hideGoalCategoryOperation(hidden, "HEALTH_FITNESS").hiddenCategories).toEqual(["health_fitness"]);
+    expect(normalizeGoalsState(hidden).hiddenCategories).toEqual(["health_fitness"]);
+
+    const restored = unhideGoalCategoryOperation(hidden, "health_fitness");
+    expect(restored.hiddenCategories).toBeUndefined();
+
+    const { result } = renderHook(() => useGoalsData(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.hideCategory("career_work");
+    });
+    await waitFor(() => expect(result.current.hiddenCategories).toEqual(["career_work"]));
+
+    await act(async () => {
+      await result.current.unhideCategory("career_work");
+    });
+    await waitFor(() => expect(result.current.hiddenCategories).toEqual([]));
   });
 });
