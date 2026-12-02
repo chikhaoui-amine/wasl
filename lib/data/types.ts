@@ -102,6 +102,8 @@ export interface MoneyPersistedState {
   accounts: Account[];
   transactions: Txn[];
   savings: SavingsGoal[];
+  expenseCategories?: string[];
+  incomeCategories?: string[];
 }
 
 /**

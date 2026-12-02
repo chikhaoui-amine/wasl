@@ -24,6 +24,8 @@ import {
   updateSavingsOperation,
   addToSavingsOperation,
   deleteSavingsOperation,
+  addMoneyCategoryOperation,
+  deleteMoneyCategoryOperation,
 } from "./operations";
 import type { Txn, TxnInput, SavingsGoal, Account, AccountInput } from "./types";
 
@@ -147,17 +149,29 @@ export function useMoneyData() {
     await mutation.mutateAsync((current) => deleteSavingsOperation(current, id));
   };
 
+  const addCategory = async (kind: "expense" | "income", name: string): Promise<void> => {
+    await mutation.mutateAsync((current) => addMoneyCategoryOperation(current, kind, name));
+  };
+
+  const deleteCategory = async (kind: "expense" | "income", name: string): Promise<void> => {
+    await mutation.mutateAsync((current) => deleteMoneyCategoryOperation(current, kind, name));
+  };
+
   const currency = query.data?.currency ?? "DA";
   const accounts = query.data?.accounts ?? [];
   const transactions = query.data?.transactions ?? [];
   const savings = query.data?.savings ?? [];
+  const expenseCategories = query.data?.expenseCategories ?? [];
+  const incomeCategories = query.data?.incomeCategories ?? [];
 
   return {
     currency,
     accounts,
     transactions,
     savings,
-    isLoading: query.isLoading,
+    expenseCategories,
+    incomeCategories,
+    isLoading: query.data === undefined && query.isLoading,
     isError: query.isError,
     error: query.error,
     isMutating: mutation.isPending,
@@ -173,6 +187,8 @@ export function useMoneyData() {
     updateSavings,
     addToSavings,
     deleteSavings,
+    addCategory,
+    deleteCategory,
     refetch: query.refetch,
   };
 }

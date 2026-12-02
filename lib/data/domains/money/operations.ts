@@ -102,16 +102,37 @@ export function createDefaultMoneyState(): MoneyPersistedState {
   };
 }
 
+function normalizeCategoryList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const clean = item.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
 export function normalizeMoneyState(current: unknown): MoneyPersistedState {
   if (!current || typeof current !== "object") {
     return createDefaultMoneyState();
   }
   const s = current as Partial<MoneyPersistedState>;
+  const expenseCategories = normalizeCategoryList(s.expenseCategories);
+  const incomeCategories = normalizeCategoryList(s.incomeCategories);
   return {
     currency: typeof s.currency === "string" ? s.currency : "DA",
     accounts: Array.isArray(s.accounts) ? s.accounts : [],
     transactions: Array.isArray(s.transactions) ? s.transactions : [],
     savings: Array.isArray(s.savings) ? s.savings : [],
+    ...(expenseCategories !== undefined ? { expenseCategories } : {}),
+    ...(incomeCategories !== undefined ? { incomeCategories } : {}),
   };
 }
 
@@ -279,5 +300,45 @@ export function deleteSavingsOperation(
   return {
     ...base,
     savings: base.savings.filter((g) => g.id !== id),
+  };
+}
+
+/**
+ * Pure operation to add a custom expense or income category.
+ */
+export function addMoneyCategoryOperation(
+  current: MoneyPersistedState | null | undefined,
+  kind: "expense" | "income",
+  name: string,
+): MoneyPersistedState {
+  const base = normalizeMoneyState(current);
+  const clean = name.trim();
+  if (!clean) return base;
+  const field = kind === "income" ? "incomeCategories" : "expenseCategories";
+  const existing = base[field] ?? [];
+  if (existing.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+    return base;
+  }
+  return {
+    ...base,
+    [field]: [...existing, clean],
+  };
+}
+
+/**
+ * Pure operation to delete a custom expense or income category.
+ */
+export function deleteMoneyCategoryOperation(
+  current: MoneyPersistedState | null | undefined,
+  kind: "expense" | "income",
+  name: string,
+): MoneyPersistedState {
+  const base = normalizeMoneyState(current);
+  const target = name.trim().toLowerCase();
+  const field = kind === "income" ? "incomeCategories" : "expenseCategories";
+  const existing = base[field] ?? [];
+  return {
+    ...base,
+    [field]: existing.filter((c) => c.toLowerCase() !== target),
   };
 }

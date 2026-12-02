@@ -271,6 +271,34 @@ describe("Money Domain — Adapter Integration & Parity", () => {
     expect(accountBalance(result.current.accounts.find((a) => a.id === a2!.id)!, result.current.transactions)).toBe(500);
   });
 
+  it("adds and deletes custom expense and income categories without duplicates", async () => {
+    const { result } = renderHook(() => useMoneyData(), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.expenseCategories).toEqual([]);
+    expect(result.current.incomeCategories).toEqual([]);
+
+    await act(async () => {
+      await result.current.addCategory("expense", "Transport");
+      await result.current.addCategory("expense", "transport"); // case-insensitive dup ignored
+      await result.current.addCategory("income", "Client Work");
+    });
+
+    await waitFor(() => {
+      expect(result.current.expenseCategories).toEqual(["Transport"]);
+      expect(result.current.incomeCategories).toEqual(["Client Work"]);
+    });
+
+    await act(async () => {
+      await result.current.deleteCategory("expense", "Transport");
+    });
+
+    await waitFor(() => {
+      expect(result.current.expenseCategories).toEqual([]);
+      expect(result.current.incomeCategories).toEqual(["Client Work"]);
+    });
+  });
+
   it("persists accounts across adapter reloads", async () => {
     const dbName = `money-reload-${Date.now()}`;
     const adapter1 = new LocalAdapter({ databaseName: dbName });

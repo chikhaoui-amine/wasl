@@ -12,6 +12,8 @@ export {
   updateSavingsOperation,
   addToSavingsOperation,
   deleteSavingsOperation,
+  addMoneyCategoryOperation,
+  deleteMoneyCategoryOperation,
 } from "./operations";
 
 export { useMoneyData } from "./hooks";

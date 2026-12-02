@@ -506,6 +506,8 @@ export const MoneyStateSchema = z.object({
   accounts: z.array(AccountSchema).optional().default([]),
   transactions: z.array(TxnSchema),
   savings: z.array(SavingsGoalSchema),
+  expenseCategories: z.array(z.string()).optional(),
+  incomeCategories: z.array(z.string()).optional(),
 });
 
 // ============================================================
