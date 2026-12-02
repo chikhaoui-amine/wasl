@@ -24,13 +24,10 @@ interface TodayTasksCardProps {
 export function TodayFocusCard({
   ready,
   tasks,
-  goals,
   onToggleTask,
   onEditTask,
   onAddTask,
 }: TodayTasksCardProps) {
-  const goalById = useMemo(() => new Map(goals.map((goal) => [goal.id, goal])), [goals]);
-
   if (!ready) {
     return (
       <Card className="p-4 sm:p-5 flex flex-col h-full">
@@ -84,7 +81,6 @@ export function TodayFocusCard({
       ) : (
         <div className="space-y-1.5 sm:space-y-2">
           {tasks.map((task) => {
-            const goal = task.goalId ? goalById.get(task.goalId) : undefined;
             const done = task.status === "done";
 
             return (
@@ -97,7 +93,7 @@ export function TodayFocusCard({
                     : "border-border/70 bg-surface-2/45 hover:border-border hover:bg-surface-2/75",
                 )}
               >
-                {/* Left: Checkbox + Priority dot + Title + Goal */}
+                {/* Left: Checkbox + Title */}
                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                   <button
                     onClick={(e) => {
@@ -115,14 +111,6 @@ export function TodayFocusCard({
                     <Check className="h-3.5 w-3.5" strokeWidth={3} />
                   </button>
 
-                  {!done && task.priority === "high" && (
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
-                      style={{ boxShadow: "0 0 6px var(--danger)" }}
-                      title="High priority"
-                    />
-                  )}
-
                   <div className="min-w-0 flex-1">
                     <button
                       onClick={() => onEditTask(task)}
@@ -133,11 +121,6 @@ export function TodayFocusCard({
                     >
                       {task.title}
                     </button>
-                    {goal && !done && (
-                      <p className="truncate text-[10px] text-faint">
-                        Goal · {goal.title}
-                      </p>
-                    )}
                   </div>
                 </div>
 

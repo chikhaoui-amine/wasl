@@ -1,11 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Modal, Field, FormFooter, ColorDots, IconPicker, inputCls } from "@/components/ui/Modal";
 import { useHabitsData, HABIT_COLORS, type Habit } from "@/lib/data/domains/habits";
 import { HABIT_ICONS, DEFAULT_ICON, type IconKey } from "@/lib/icons";
+import { cn } from "@/lib/utils";
 
-export function HabitForm({
+export function HabitForm(props: {
+  open: boolean;
+  onClose: () => void;
+  habit?: Habit;
+}) {
+  if (!props.open) return null;
+  return <HabitFormInner key={props.habit?.id ?? "new"} {...props} />;
+}
+
+function HabitFormInner({
   open,
   onClose,
   habit,
@@ -20,20 +31,7 @@ export function HabitForm({
   const [icon, setIcon] = useState<IconKey>((habit?.icon as IconKey) ?? DEFAULT_ICON);
   const [target, setTarget] = useState(habit?.targetPerWeek ?? 7);
   const [color, setColor] = useState(habit?.color ?? HABIT_COLORS[0]);
-
-  const [prevHabitId, setPrevHabitId] = useState<string | undefined>(habit?.id);
-  const [prevOpen, setPrevOpen] = useState(open);
-
-  if (open !== prevOpen || habit?.id !== prevHabitId) {
-    setPrevOpen(open);
-    setPrevHabitId(habit?.id);
-    if (open) {
-      setName(habit?.name ?? "");
-      setIcon((habit?.icon as IconKey) ?? DEFAULT_ICON);
-      setTarget(habit?.targetPerWeek ?? 7);
-      setColor(habit?.color ?? HABIT_COLORS[0]);
-    }
-  }
+  const [showStyle, setShowStyle] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +51,7 @@ export function HabitForm({
       title={habit ? "Edit habit" : "New habit"}
       preventBackdropClose={true}
       dirty={isDirty}
-      confirmDiscardMessage="You have unsaved changes in this habit. Discard edits?"
+      confirmDiscardMessage="Discard unsaved changes?"
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Habit">
@@ -62,11 +60,11 @@ export function HabitForm({
             className={inputCls}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Sleep by 12"
+            placeholder="e.g. Read 20 mins"
           />
         </Field>
 
-        <Field label="Target (days per week)">
+        <Field label="Days per week">
           <div className="flex items-center gap-3">
             <input
               type="range"
@@ -80,21 +78,29 @@ export function HabitForm({
           </div>
         </Field>
 
-        <Field label="Color">
-          <ColorDots colors={HABIT_COLORS} value={color} onChange={setColor} />
-        </Field>
+        <button
+          type="button"
+          onClick={() => setShowStyle((v) => !v)}
+          className="flex items-center gap-1.5 text-xs font-medium text-muted hover:text-text"
+        >
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !showStyle && "-rotate-90")} />
+          Color & icon
+        </button>
 
-        <Field label="Icon">
-          <IconPicker
-            icons={HABIT_ICONS}
-            value={icon}
-            onChange={setIcon}
-          />
-        </Field>
+        {showStyle && (
+          <div className="space-y-4">
+            <Field label="Color">
+              <ColorDots colors={HABIT_COLORS} value={color} onChange={setColor} />
+            </Field>
+            <Field label="Icon">
+              <IconPicker icons={HABIT_ICONS} value={icon} onChange={setIcon} />
+            </Field>
+          </div>
+        )}
 
         <FormFooter
           onDelete={habit ? () => { deleteHabit(habit.id); onClose(); } : undefined}
-          submitLabel={habit ? "Save changes" : "Create habit"}
+          submitLabel={habit ? "Save" : "Create habit"}
           disabled={!name.trim()}
         />
       </form>

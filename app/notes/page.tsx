@@ -128,10 +128,12 @@ function NoteCard({
           >
             {note.tag}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-pill bg-surface-2 px-2 py-0.5 text-[11px] text-faint font-medium">
-            <Icon className="h-3 w-3" />
-            {TYPE_LABELS[contentType]}
-          </span>
+          {contentType !== "note" && (
+            <span className="inline-flex items-center gap-1 rounded-pill bg-surface-2 px-2 py-0.5 text-[11px] text-faint font-medium">
+              <Icon className="h-3 w-3" />
+              {TYPE_LABELS[contentType]}
+            </span>
+          )}
 
           {/* Quick-Switch Section Pill Dropdown */}
           {availableSections && availableSections.length > 0 && (

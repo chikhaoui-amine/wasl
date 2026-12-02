@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, GripVertical, Pencil, Plus, Trophy } from "lucide-react";
+import { useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, GripVertical, Pencil, Plus } from "lucide-react";
 import {
   useHabitsData,
+  HABIT_COLORS,
   habitStreak,
   weekDone,
   consistencyGrid,
@@ -16,7 +17,7 @@ import { HabitForm } from "@/components/forms/HabitForm";
 import { Modal } from "@/components/ui/Modal";
 import { Hydrate } from "@/lib/hydration";
 import { addDays, fromISO, todayISO, weekISO } from "@/lib/date";
-import { DynamicIcon } from "@/lib/icons";
+import { DEFAULT_ICON, DynamicIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 /* ---------- derived helpers (real math, no props theater) ---------- */
@@ -52,13 +53,15 @@ const rate30 = (h: Habit) => {
 };
 
 export default function HabitsPage() {
-  const { habits: rawHabits, toggleDay, moveHabit, reorderHabits } = useHabitsData();
+  const { habits: rawHabits, addHabit, toggleDay, moveHabit, reorderHabits } = useHabitsData();
   const habits = rawHabits.map(normalizeHabit);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Habit | undefined>();
   const [openId, setOpenId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [quickName, setQuickName] = useState("");
+  const quickRef = useRef<HTMLInputElement>(null);
 
   const week = weekISO();
   const t = todayISO();
@@ -68,12 +71,21 @@ export default function HabitsPage() {
   const weekTarget = habits.reduce((s, h) => s + (h?.targetPerWeek ?? 7), 0);
   const weekPct = weekTarget ? Math.round((weekTotal / weekTarget) * 100) : 0;
 
-  const records = [...habits]
-    .map((h) => ({ h, best: bestStreak(h) }))
-    .sort((a, b) => b.best - a.best)
-    .slice(0, 3);
-
   const openHabit = habits.find((h) => h.id === openId);
+
+  const handleQuickAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = quickName.trim();
+    if (!name) return;
+    addHabit({
+      name,
+      icon: DEFAULT_ICON,
+      targetPerWeek: 7,
+      color: HABIT_COLORS[habits.length % HABIT_COLORS.length],
+    });
+    setQuickName("");
+    quickRef.current?.focus();
+  };
 
   const handleDragStart = (e: React.DragEvent, id: string) => {
     e.dataTransfer.setData("text/plain", id);
@@ -114,18 +126,42 @@ export default function HabitsPage() {
         {/* header */}
         <div className="flex items-center justify-between gap-2.5">
           <p className="text-xs sm:text-[14px] text-muted">
-            <span className="font-display text-base sm:text-lg font-bold text-text">
+            <span className="font-display text-base sm:text-lg font-bold text-text tabular-nums">
               {doneToday}/{habits.length}
             </span>{" "}
-            done today
+            today
           </p>
           <button
             onClick={() => setCreating(true)}
-            className="btn-hero flex items-center gap-1 sm:gap-1.5 rounded-full px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-[13px] font-semibold shrink-0"
+            className="btn-hero flex items-center gap-1 sm:gap-1.5 rounded-full px-3 py-1.5 sm:px-3.5 text-xs sm:text-[12.5px] font-semibold shrink-0"
           >
-            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> New habit
+            <Plus className="h-3.5 w-3.5" /> New habit
           </button>
         </div>
+
+        {/* Inline quick add */}
+        <form
+          onSubmit={handleQuickAdd}
+          className="card flex items-center gap-2 p-1.5 pl-3 focus-within:border-border-strong"
+        >
+          <Plus className="h-4 w-4 shrink-0 text-faint" aria-hidden />
+          <input
+            ref={quickRef}
+            value={quickName}
+            onChange={(e) => setQuickName(e.target.value)}
+            placeholder="Add a daily habit…"
+            aria-label="Add a daily habit"
+            enterKeyHint="done"
+            className="min-w-0 flex-1 bg-transparent py-1.5 text-[14px] text-text outline-none placeholder:text-faint"
+          />
+          <button
+            type="submit"
+            disabled={!quickName.trim()}
+            className="btn-hero shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-opacity disabled:opacity-40"
+          >
+            Add
+          </button>
+        </form>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {/* habit rows (2-column grid) */}
@@ -194,10 +230,8 @@ export default function HabitsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 text-[10.5px] text-faint mt-0.5">
-                              <span>{h.targetPerWeek === 7 ? "Daily" : `${h.targetPerWeek}×/w`}</span>
-                              <span>•</span>
-                              <span className="tabular">{done}/{h.targetPerWeek} this week</span>
+                            <div className="flex items-center gap-1.5 text-[10.5px] text-faint mt-0.5 tabular">
+                              <span>{done}/{h.targetPerWeek}</span>
                             </div>
                           </div>
                         </button>
@@ -316,27 +350,9 @@ export default function HabitsPage() {
             </div>
 
             <Card className="p-4">
-              <SectionTitle>Consistency · 5 weeks</SectionTitle>
+              <SectionTitle>Consistency</SectionTitle>
               <Heatmap weeks={consistencyGrid(habits)} />
-              <p className="mt-3 text-[11px] text-faint">Darker = more habits kept that day.</p>
             </Card>
-
-            {records.some((r) => r.best > 1) && (
-              <Card className="p-4">
-                <SectionTitle>Records</SectionTitle>
-                <div className="space-y-2">
-                  {records.map(({ h, best }) => (
-                    <div key={h.id} className="flex items-center justify-between text-[13px]">
-                      <span className="flex items-center gap-2 text-muted">
-                        <Trophy className="h-3.5 w-3.5 text-warn" />
-                        <DynamicIcon name={h.icon} className="h-3.5 w-3.5" style={{ color: h.color }} /> {h.name}
-                      </span>
-                      <span className="tabular text-faint">{best}d best</span>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
           </div>
         </div>
       </div>

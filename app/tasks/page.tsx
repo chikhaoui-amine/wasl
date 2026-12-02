@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Flame, Pencil, Plus, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Flame, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useTasksData, type Priority, type Task } from "@/lib/data/domains/tasks";
-import { useGoalsData } from "@/lib/data/domains/goals";
 import {
   useRecurringData,
   isOccurrence,
@@ -16,8 +15,7 @@ import { Card, ProgressBar } from "@/components/ui/primitives";
 import { TaskItem } from "@/components/entities/TaskItem";
 import { TaskForm } from "@/components/forms/TaskForm";
 import { RecurringTaskForm } from "@/components/forms/RecurringTaskForm";
-import { MonthlyFocusSection } from "@/components/tasks/MonthlyFocusSection";
-import { buildTaskPlan, parseQuickAdd } from "@/components/tasks/task-plan";
+import { buildTaskPlan } from "@/components/tasks/task-plan";
 import { Hydrate } from "@/lib/hydration";
 import { todayISO, addDays, fromISO, relLabel, weekISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -41,7 +39,6 @@ const dayHeading = (iso: string) =>
 
 export default function TasksPage() {
   const { tasks, addTask, updateTask } = useTasksData();
-  const { goals } = useGoalsData();
   const { recurring, toggleOccurrence } = useRecurringData();
 
   const [view, setView] = useState<View>("today");
@@ -53,15 +50,14 @@ export default function TasksPage() {
   const t = todayISO();
   const week = useMemo(() => weekISO(fromISO(t)), [t]);
   const plan = useMemo(() => buildTaskPlan(tasks, t, week), [tasks, t, week]);
-  const goalTitle = useMemo(() => new Map(goals.map((g) => [g.id, g.title])), [goals]);
 
   const recurringToday = recurring.filter((r) => isOccurrence(r, t));
   const recurringOpenToday = recurringToday.filter((r) => !r.completions[t]);
 
-  // Today's progress counts one-off tasks and recurring items due today.
   const todayTotal = plan.today.length + plan.doneToday.length + recurringToday.length;
   const todayDone = plan.doneToday.length + (recurringToday.length - recurringOpenToday.length);
-  const weekCount = plan.week.reduce((n, d) => n + d.tasks.length, 0) + plan.weekAnytime.length;
+  const weekDaysWithTasks = plan.week.filter((d) => d.tasks.length > 0);
+  const weekCount = weekDaysWithTasks.reduce((n, d) => n + d.tasks.length, 0) + plan.weekAnytime.length;
   const laterCount = plan.later.length + plan.someday.length;
 
   const views: { id: View; label: string; count: number }[] = [
@@ -77,53 +73,34 @@ export default function TasksPage() {
     }
   };
 
-  const row = (task: Task, showDue = false) => (
-    <TaskItem
-      key={task.id}
-      task={task}
-      showDue={showDue}
-      goalTitle={task.goalId ? goalTitle.get(task.goalId) : undefined}
-    />
-  );
+  const row = (task: Task, showDue = false) => <TaskItem key={task.id} task={task} showDue={showDue} />;
 
   return (
     <Hydrate>
-      <div className="space-y-5 sm:space-y-6">
-        {/* Header: today's progress + full form entry */}
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <p className="font-display text-2xl font-semibold tracking-tight text-text sm:text-[28px]">
-              {todayTotal === 0 ? (
-                <span className="text-muted">A clear day</span>
-              ) : todayDone === todayTotal ? (
-                "All done for today"
-              ) : (
-                <>
-                  <span className="tabular-nums">{todayTotal - todayDone}</span>
-                  <span className="text-muted"> left today</span>
-                </>
-              )}
-            </p>
-            {todayTotal > 0 && (
-              <div className="flex items-center gap-2.5">
-                <ProgressBar value={(todayDone / todayTotal) * 100} className="h-1.5 w-40" label="Today's progress" />
-                <span className="text-[12px] tabular-nums text-faint">
-                  {todayDone} of {todayTotal} done
+      <div className="space-y-4 sm:space-y-5">
+        {/* Compact header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {todayTotal > 0 ? (
+              <>
+                <span className="font-display text-lg font-semibold tabular-nums text-text">
+                  {todayDone}/{todayTotal}
                 </span>
-              </div>
+                <ProgressBar value={(todayDone / todayTotal) * 100} className="h-1.5 w-28 sm:w-36" label="Today's progress" />
+              </>
+            ) : (
+              <span className="text-[13px] text-muted">Clear day</span>
             )}
           </div>
           <button
             type="button"
             onClick={() => (view === "recurring" ? setCreatingRecurring(true) : setFormOpen(true))}
-            className="flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-[12.5px] font-medium text-muted transition-colors hover:border-border-strong hover:text-text"
+            className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12.5px] font-medium text-muted transition-colors hover:border-border-strong hover:text-text"
           >
-            {view === "recurring" ? <Plus className="h-3.5 w-3.5" /> : <SlidersHorizontal className="h-3.5 w-3.5" />}
-            {view === "recurring" ? "New recurring" : "Detailed task"}
+            <Plus className="h-3.5 w-3.5" />
+            {view === "recurring" ? "New recurring" : "New task"}
           </button>
-        </header>
-
-        <MonthlyFocusSection />
+        </div>
 
         {/* Views */}
         <div role="tablist" aria-label="Task views" className="flex gap-4 overflow-x-auto border-b border-border/70 [scrollbar-width:none] sm:gap-6">
@@ -149,7 +126,7 @@ export default function TasksPage() {
 
         {/* ---------- Today ---------- */}
         {view === "today" && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {plan.overdue.length > 0 && (
               <section className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
@@ -159,7 +136,7 @@ export default function TasksPage() {
                     onClick={rescheduleOverdue}
                     className="flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-text"
                   >
-                    Move all to today <ArrowRight className="h-3 w-3" />
+                    Move to today <ArrowRight className="h-3 w-3" />
                   </button>
                 </div>
                 <Card className="bg-[linear-gradient(165deg,color-mix(in_oklab,var(--danger)_8%,transparent),transparent_55%)] p-1.5">
@@ -170,7 +147,6 @@ export default function TasksPage() {
 
             {(plan.today.length > 0 || recurringToday.length > 0) && (
               <section className="space-y-2">
-                <h2 className={sectionLabel}>Today</h2>
                 <Card className="p-1.5">
                   {plan.today.map((task) => row(task))}
                   {recurringToday.map((r) => (
@@ -181,14 +157,9 @@ export default function TasksPage() {
             )}
 
             {plan.overdue.length === 0 && plan.today.length === 0 && recurringToday.length === 0 && (
-              <EmptyView
-                title={plan.doneToday.length > 0 ? "Everything for today is done" : "Nothing planned for today"}
-                body={
-                  plan.doneToday.length > 0
-                    ? "Pull something from This week or Later, or call it a day."
-                    : "Type a task above and press Enter to plan your day."
-                }
-              />
+              <p className="py-10 text-center text-[13px] text-faint">
+                {plan.doneToday.length > 0 ? "All done for today." : "No tasks for today."}
+              </p>
             )}
 
             {plan.doneToday.length > 0 && (
@@ -200,7 +171,7 @@ export default function TasksPage() {
                   className={cn(sectionLabel, "flex items-center gap-1 hover:text-muted")}
                 >
                   <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !showDone && "-rotate-90")} />
-                  Done today · {plan.doneToday.length}
+                  Done · {plan.doneToday.length}
                 </button>
                 {showDone && <Card className="p-1.5">{plan.doneToday.map((task) => row(task))}</Card>}
               </section>
@@ -210,36 +181,30 @@ export default function TasksPage() {
 
         {/* ---------- This week ---------- */}
         {view === "week" && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {plan.weekAnytime.length > 0 && (
               <section className="space-y-2">
-                <h2 className={sectionLabel}>Anytime this week</h2>
+                <h2 className={sectionLabel}>Anytime</h2>
                 <Card className="p-1.5">{plan.weekAnytime.map((task) => row(task))}</Card>
               </section>
             )}
-            {plan.week.map(({ day, tasks: dayTasks }) => (
+            {weekDaysWithTasks.map(({ day, tasks: dayTasks }) => (
               <section key={day} className="space-y-2">
                 <h2 className="text-[12.5px] font-semibold text-muted">
                   {relLabel(day) === "Tomorrow" ? `Tomorrow · ${dayHeading(day)}` : dayHeading(day)}
                 </h2>
-                {dayTasks.length > 0 ? (
-                  <Card className="p-1.5">{dayTasks.map((task) => row(task))}</Card>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-border px-3 py-2 text-[12px] text-faint">
-                    Nothing planned
-                  </p>
-                )}
+                <Card className="p-1.5">{dayTasks.map((task) => row(task))}</Card>
               </section>
             ))}
-            {plan.week.length === 0 && plan.weekAnytime.length === 0 && (
-              <EmptyView title="The week is wrapping up" body="Tasks for next week live under Later." />
+            {weekDaysWithTasks.length === 0 && plan.weekAnytime.length === 0 && (
+              <p className="py-10 text-center text-[13px] text-faint">No tasks this week.</p>
             )}
           </div>
         )}
 
         {/* ---------- Later ---------- */}
         {view === "later" && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {plan.later.length > 0 && (
               <section className="space-y-2">
                 <h2 className={sectionLabel}>Scheduled</h2>
@@ -248,24 +213,21 @@ export default function TasksPage() {
             )}
             {plan.someday.length > 0 && (
               <section className="space-y-2">
-                <h2 className={sectionLabel}>Someday · no date</h2>
+                <h2 className={sectionLabel}>Someday</h2>
                 <Card className="p-1.5">{plan.someday.map((task) => row(task))}</Card>
               </section>
             )}
             {laterCount === 0 && (
-              <EmptyView title="Nothing parked for later" body="Ideas and tasks without a date collect here." />
+              <p className="py-10 text-center text-[13px] text-faint">Nothing for later.</p>
             )}
           </div>
         )}
 
         {/* ---------- Recurring ---------- */}
         {view === "recurring" && (
-          <section className="space-y-3">
+          <section className="space-y-2.5">
             {recurring.length === 0 ? (
-              <EmptyView
-                title="No recurring tasks yet"
-                body="Add bills, maintenance, or anything else that repeats."
-              />
+              <p className="py-10 text-center text-[13px] text-faint">No recurring tasks yet.</p>
             ) : (
               recurring.map((r) => {
                 const streak = recurringStreak(r);
@@ -274,11 +236,8 @@ export default function TasksPage() {
                 const isDueToday = isOccurrence(r, t);
                 const doneNow = !!r.completions[t];
                 return (
-                  <Card key={r.id} className="group p-3 sm:p-4">
+                  <Card key={r.id} className="group p-3 sm:p-3.5">
                     <div className="flex items-center gap-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent/10">
-                        <RefreshCw className="h-4 w-4 text-accent" />
-                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-[13.5px] font-medium text-text">{r.title}</span>
@@ -291,17 +250,14 @@ export default function TasksPage() {
                         <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-faint">
                           <span>{ruleLabel(r.rule)}</span>
                           <span>·</span>
-                          <span className="tabular-nums">{rate}% kept</span>
+                          <span className="tabular-nums">{rate}%</span>
                           {next && (
                             <>
                               <span>·</span>
-                              <span>{isDueToday ? (doneNow ? "Done today" : "Due today") : `Next ${relLabel(next)}`}</span>
+                              <span>{isDueToday ? (doneNow ? "Done" : "Today") : relLabel(next)}</span>
                             </>
                           )}
                         </div>
-                      </div>
-                      <div className="hidden w-20 sm:block">
-                        <ProgressBar value={rate} label={`${r.title} completion rate`} />
                       </div>
                       {isDueToday && (
                         <button
@@ -348,10 +304,10 @@ export default function TasksPage() {
 
 /* ---------- pieces ---------- */
 
-const quickAddCopy: Record<Exclude<View, "recurring">, { placeholder: string; target: string }> = {
-  today: { placeholder: "Add a task for today…", target: "Today" },
-  week: { placeholder: "Add a task for this week…", target: "This week" },
-  later: { placeholder: "Add something for later…", target: "Someday" },
+const quickAddCopy: Record<Exclude<View, "recurring">, string> = {
+  today: "Add a task…",
+  week: "Add a task for this week…",
+  later: "Add a task for later…",
 };
 
 function QuickAdd({
@@ -362,24 +318,22 @@ function QuickAdd({
   onAdd: (input: { title: string; priority: Priority; today: boolean; weekly?: boolean }) => Promise<unknown>;
 }) {
   const [value, setValue] = useState("");
-  const [high, setHigh] = useState(false);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const copy = quickAddCopy[view];
+  const placeholder = quickAddCopy[view];
 
   const submit = async () => {
-    const parsed = parseQuickAdd(value);
-    if (!parsed.title || busy) return;
+    const title = value.trim();
+    if (!title || busy) return;
     setBusy(true);
     try {
       await onAdd({
-        title: parsed.title,
-        priority: high && parsed.priority === "med" ? "high" : parsed.priority,
+        title,
+        priority: "med",
         today: view === "today",
         weekly: view === "week" || undefined,
       });
       setValue("");
-      setHigh(false);
       inputRef.current?.focus();
     } finally {
       setBusy(false);
@@ -399,24 +353,11 @@ function QuickAdd({
         ref={inputRef}
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder={copy.placeholder}
-        aria-label={copy.placeholder}
+        placeholder={placeholder}
+        aria-label={placeholder}
         enterKeyHint="done"
         className="min-w-0 flex-1 bg-transparent py-1.5 text-[14px] text-text outline-none placeholder:text-faint"
       />
-      <button
-        type="button"
-        onClick={() => setHigh((h) => !h)}
-        aria-pressed={high}
-        title="High priority (or type ! in the title)"
-        className={cn(
-          "hidden shrink-0 rounded-lg px-2 py-1 text-[12px] font-semibold transition-colors sm:block",
-          high ? "bg-danger/15 text-danger" : "text-faint hover:bg-surface-2 hover:text-muted",
-        )}
-      >
-        !
-      </button>
-      <span className="hidden shrink-0 text-[11px] text-faint md:inline">→ {copy.target}</span>
       <button
         type="submit"
         disabled={!value.trim() || busy}
@@ -443,21 +384,12 @@ function RecurringRow({ task, today, onToggle }: { task: RecurringTask; today: s
       >
         <Check className="h-3.5 w-3.5" strokeWidth={3} />
       </button>
-      <span className={cn("min-w-0 flex-1 truncate text-[13px] sm:text-sm", done ? "text-faint line-through" : "text-text")}>
+      <span className={cn("min-w-0 flex-1 truncate text-[13.5px] sm:text-sm", done ? "text-faint line-through" : "text-text")}>
         {task.title}
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[11px] text-faint">
         <RefreshCw className="h-3 w-3" /> {ruleLabel(task.rule)}
       </span>
-    </div>
-  );
-}
-
-function EmptyView({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-border-strong px-6 py-10 text-center">
-      <h3 className="font-display text-[15px] font-semibold text-text">{title}</h3>
-      <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted">{body}</p>
     </div>
   );
 }

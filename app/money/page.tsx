@@ -113,14 +113,10 @@ export default function MoneyPage() {
 
   return (
     <Hydrate>
-      <div className="space-y-6">
-        {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-          <div>
-            <p className="text-[13.5px] sm:text-[15px] text-muted">Every account, card, and transaction in one clear picture.</p>
-          </div>
-          <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3">
-            <select
+      <div className="space-y-5">
+        {/* Top Bar */}
+        <div className="flex items-center justify-end gap-2.5">
+          <select
               className="bg-surface-2/80 rounded-lg px-2.5 py-1 text-xs sm:text-[13px] font-medium text-muted outline-none cursor-pointer border border-border/60"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
@@ -144,7 +140,6 @@ export default function MoneyPage() {
             >
               <Plus className="h-4 w-4" /> Log transaction
             </button>
-          </div>
         </div>
 
         {/* ACCOUNTS & CARDS SECTION */}

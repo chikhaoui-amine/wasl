@@ -310,8 +310,9 @@ describe("JournalPage Header Controls & Markdown", () => {
   });
 
   it("shows unsaved draft indicator on the calendar for days with drafts", async () => {
+    const draftDateInCurrentMonth = `${todayISO().slice(0, 7)}-15`;
     testLocalStorage.setItem(
-      `wasl_journal_draft_2026-11-15`,
+      `wasl_journal_draft_${draftDateInCurrentMonth}`,
       JSON.stringify({ body: "Future reflection", mood: "good", updatedAt: Date.now() }),
     );
 

@@ -29,7 +29,9 @@ function useTitle() {
 }
 
 export function Topbar() {
+  const pathname = usePathname();
   const title = useTitle();
+  const isHome = pathname === "/";
   const setCommandOpen = useUI((s) => s.setCommandOpen);
   const setTrashOpen = useUI((s) => s.setTrashOpen);
   const { items: trashItems } = useTrashData();
@@ -39,15 +41,16 @@ export function Topbar() {
   const today = useSyncExternalStore(noopSubscribe, getClientDate, () => null);
 
   return (
-    <header className="topbar-glass sticky top-0 z-30 flex h-12.5 sm:h-16 items-center gap-2 sm:gap-3 px-3 sm:px-4 md:px-6">
+    <header className="topbar-glass sticky top-0 z-30 flex h-12 sm:h-14 items-center gap-2 sm:gap-3 px-3 sm:px-4 md:px-6">
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-[15px] sm:text-lg font-semibold leading-none tracking-tight text-text truncate">
+        <h1 className="font-display text-[15px] sm:text-[17px] font-semibold leading-none tracking-tight text-text truncate">
           {title}
         </h1>
-        <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-faint truncate">
-          <span className="sm:hidden">{today ? today.split(",")[0] : ""}</span>
-          <span className="hidden sm:inline">{today}</span>
-        </p>
+        {isHome && today && (
+          <p className="mt-0.5 text-[10.5px] sm:text-[11px] text-faint truncate">
+            {today}
+          </p>
+        )}
       </div>
 
       {/* Mobile Search Button */}

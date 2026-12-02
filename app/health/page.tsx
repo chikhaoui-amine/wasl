@@ -117,11 +117,11 @@ export default function HealthPage() {
         {/* Top Weekly Performance Banner (4 Metric Tiles) */}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card p-2.5 sm:p-3.5 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] font-semibold text-muted">
-              <span>Workouts This Week</span>
-              <Dumbbell className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-accent" />
+            <div className="flex items-center justify-between text-[11px] font-medium text-muted">
+              <span>This week</span>
+              <Dumbbell className="h-3.5 w-3.5 text-accent" />
             </div>
-            <div className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-bold text-text">
+            <div className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-text tabular">
               {weekAct.sessions}{" "}
               <span className="text-xs font-normal text-faint">/ {goals.sessionsPerWeek}</span>
             </div>
@@ -131,117 +131,83 @@ export default function HealthPage() {
           </div>
 
           <div className="card p-2.5 sm:p-3.5 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] font-semibold text-muted">
-              <span>Total Workouts</span>
-              <Flame className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-accent" />
+            <div className="flex items-center justify-between text-[11px] font-medium text-muted">
+              <span>Sessions</span>
+              <Flame className="h-3.5 w-3.5 text-accent" />
             </div>
-            <div className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-bold text-text">
+            <div className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-text tabular">
               {workouts.length}
             </div>
-            <span className="mt-1 sm:mt-1.5 text-[9.5px] sm:text-[10px] text-faint">Lifetime sessions</span>
           </div>
 
-          {/* Bodyweight Tile with Direct Log Button */}
+          {/* Bodyweight Tile with Direct Log */}
           <div
             onClick={() => setIsWeightModalOpen(true)}
             className="card p-2.5 sm:p-3.5 flex flex-col justify-between cursor-pointer hover:border-accent/50 transition-all group"
           >
-            <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] font-semibold text-muted group-hover:text-accent transition-colors">
-              <span>Bodyweight</span>
-              <Scale className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-accent" />
+            <div className="flex items-center justify-between text-[11px] font-medium text-muted group-hover:text-accent transition-colors">
+              <span>Weight</span>
+              <Scale className="h-3.5 w-3.5 text-accent" />
             </div>
-            <div className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-bold text-text">
+            <div className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-text tabular">
               {latestWeight ? `${latestWeight} kg` : "—"}
-            </div>
-            <div className="mt-1 sm:mt-1.5 flex items-center justify-between text-[9.5px] sm:text-[10px]">
-              <span className="text-faint">{today.weightKg ? "Logged" : "Latest"}</span>
-              <span className="font-bold text-accent group-hover:underline flex items-center gap-0.5">
-                Log <Plus className="h-3 w-3" />
-              </span>
             </div>
           </div>
 
-          {/* Sleep Duration Tile with Direct Log Button */}
+          {/* Sleep Tile with Direct Log */}
           <div
             onClick={() => setIsSleepModalOpen(true)}
             className="card p-2.5 sm:p-3.5 flex flex-col justify-between cursor-pointer hover:border-accent/50 transition-all group"
           >
-            <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] font-semibold text-muted group-hover:text-accent transition-colors">
+            <div className="flex items-center justify-between text-[11px] font-medium text-muted group-hover:text-accent transition-colors">
               <span>Sleep</span>
-              <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-accent" />
+              <Moon className="h-3.5 w-3.5 text-accent" />
             </div>
-            <div className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-bold text-text">
+            <div className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-text tabular">
               {today.sleepH ? `${today.sleepH} h` : "—"}
-            </div>
-            <div className="mt-1 sm:mt-1.5 flex items-center justify-between text-[9.5px] sm:text-[10px]">
-              <span className="text-faint">{goals.sleepH}h target</span>
-              <span className="font-bold text-accent group-hover:underline flex items-center gap-0.5">
-                Log <Plus className="h-3 w-3" />
-              </span>
             </div>
           </div>
         </div>
 
-        {/* Tab Navigation & Top Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-border/60 pb-2">
-          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none">
-            {(
-              [
-                { id: "dashboard", label: "Dashboard", icon: Activity },
-                { id: "programs", label: "Plans", icon: Layers },
-                { id: "progress", label: "Progress", icon: Trophy },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 text-[11.5px] sm:text-[12px] font-semibold transition-all shrink-0",
-                    activeTab === tab.id
-                      ? "bg-accent text-accent-fg shadow-sm"
-                      : "bg-surface-2 text-muted hover:bg-surface-hover hover:text-text",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              onClick={() => setIsWeightModalOpen(true)}
-              className="flex items-center gap-1 rounded-full border border-border/80 bg-surface-1 px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-[12px] font-semibold text-text hover:bg-surface-2 hover:border-accent/40 transition"
-            >
-              <Scale className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-accent" />
-              <span className="hidden sm:inline">Log Weight</span>
-              <span className="sm:hidden">Weight</span>
-            </button>
-            <button
-              onClick={() => setIsSleepModalOpen(true)}
-              className="flex items-center gap-1 rounded-full border border-border/80 bg-surface-1 px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-[12px] font-semibold text-text hover:bg-surface-2 hover:border-accent/40 transition"
-            >
-              <Moon className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-accent" />
-              <span className="hidden sm:inline">Log Sleep</span>
-              <span className="sm:hidden">Sleep</span>
-            </button>
-          </div>
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto border-b border-border/60 pb-2 scrollbar-none">
+          {(
+            [
+              { id: "dashboard", label: "Dashboard", icon: Activity },
+              { id: "programs", label: "Plans", icon: Layers },
+              { id: "progress", label: "Progress", icon: Trophy },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-xl px-3 sm:px-4 py-1.5 text-[12px] font-semibold transition-all shrink-0",
+                  activeTab === tab.id
+                    ? "bg-accent text-accent-fg shadow-sm"
+                    : "bg-surface-2 text-muted hover:bg-surface-hover hover:text-text",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* TAB 1: DASHBOARD */}
         {activeTab === "dashboard" && (
-          <div className="space-y-4 sm:space-y-6">
+          <div className="space-y-4 sm:space-y-5">
             {/* Quick Sport Launchers Grid */}
             <div className="grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {[
-                { sport: "Gym", label: "Gym Workout", icon: Dumbbell, color: "text-blue-400" },
+                { sport: "Gym", label: "Gym", icon: Dumbbell, color: "text-blue-400" },
                 { sport: "Calisthenics", label: "Calisthenics", icon: Zap, color: "text-amber-400" },
-                { sport: "Running", label: "Running Session", icon: Footprints, color: "text-emerald-400" },
-                { sport: "Swimming", label: "Swimming Laps", icon: Droplet, color: "text-cyan-400" },
-                { sport: "Martial arts", label: "Combat / Boxing", icon: Flame, color: "text-red-400" },
+                { sport: "Running", label: "Running", icon: Footprints, color: "text-emerald-400" },
+                { sport: "Swimming", label: "Swimming", icon: Droplet, color: "text-cyan-400" },
+                { sport: "Martial arts", label: "Combat", icon: Flame, color: "text-red-400" },
               ].map((item) => {
                 const Icon = item.icon;
                 return (

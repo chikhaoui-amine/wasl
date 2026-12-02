@@ -10,11 +10,9 @@ import { cn } from "@/lib/utils";
 export function TaskItem({
   task,
   showDue = false,
-  goalTitle,
 }: {
   task: Task;
   showDue?: boolean;
-  /** Title of the goal this task serves, shown as a quiet second line. */
   goalTitle?: string;
 }) {
   const { toggleTask } = useTasksData();
@@ -38,28 +36,15 @@ export function TaskItem({
           <Check className="h-3.5 w-3.5" strokeWidth={3} />
         </button>
 
-        {!done && task.priority === "high" && (
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
-            style={{ boxShadow: "0 0 6px var(--danger)" }}
-            title="High priority"
-            role="img"
-            aria-label="High priority"
-          />
-        )}
-
         <button onClick={() => setEditing(true)} className="min-w-0 flex-1 text-left">
           <span
             className={cn(
-              "block truncate text-[13px] sm:text-sm",
+              "block truncate text-[13.5px] sm:text-sm",
               done ? "text-faint line-through" : "text-text",
             )}
           >
             {task.title}
           </span>
-          {goalTitle && !done && (
-            <span className="block truncate text-[11px] text-faint">→ {goalTitle}</span>
-          )}
         </button>
 
         {showDue && task.due && !done && (
