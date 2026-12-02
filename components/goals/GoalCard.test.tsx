@@ -18,20 +18,36 @@ const sampleGoal: Goal = normalizeGoal({
 });
 
 describe("GoalCard", () => {
-  it("renders title, next open milestone, milestone ratio, and progress", () => {
+  it("renders title, category, next open milestone, milestone ratio, and progress", () => {
     const html = renderToStaticMarkup(
       <GoalCard
         goal={sampleGoal}
+        northStarMeta={{ id: "health", title: "Health & Vitality", color: "#22c55e" }}
         onOpen={() => undefined}
         onToggleMilestone={() => undefined}
       />,
     );
 
     expect(html).toContain("Run a Half Marathon");
+    expect(html).toContain("Health &amp; Vitality");
     expect(html).toContain("10k weekly long run");
     expect(html).not.toContain("5k without stopping");
     expect(html).toContain("1/3");
     expect(html).toContain("33%");
+  });
+
+  it("hides category label when showDirection is false", () => {
+    const html = renderToStaticMarkup(
+      <GoalCard
+        goal={sampleGoal}
+        northStarMeta={{ id: "health", title: "Health & Vitality", color: "#22c55e" }}
+        showDirection={false}
+        onOpen={() => undefined}
+        onToggleMilestone={() => undefined}
+      />,
+    );
+
+    expect(html).not.toContain("Health &amp; Vitality");
   });
 
   it("renders complete toggle only when onToggleDone is provided", () => {

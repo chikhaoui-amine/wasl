@@ -15,6 +15,7 @@ import { Card, ProgressBar } from "@/components/ui/primitives";
 import { TaskItem } from "@/components/entities/TaskItem";
 import { TaskForm } from "@/components/forms/TaskForm";
 import { RecurringTaskForm } from "@/components/forms/RecurringTaskForm";
+import { MonthlyFocusSection } from "@/components/tasks/MonthlyFocusSection";
 import { buildTaskPlan } from "@/components/tasks/task-plan";
 import { Hydrate } from "@/lib/hydration";
 import { todayISO, addDays, fromISO, relLabel, weekISO } from "@/lib/date";
@@ -101,6 +102,8 @@ export default function TasksPage() {
             {view === "recurring" ? "New recurring" : "New task"}
           </button>
         </div>
+
+        <MonthlyFocusSection />
 
         {/* Views */}
         <div role="tablist" aria-label="Task views" className="flex gap-4 overflow-x-auto border-b border-border/70 [scrollbar-width:none] sm:gap-6">

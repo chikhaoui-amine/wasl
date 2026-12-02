@@ -4,11 +4,13 @@ import { useState } from "react";
 import { Modal, Field, FormFooter, inputCls } from "@/components/ui/Modal";
 import {
   useGoalsData,
+  NORTH_STAR_PRESETS,
   type Goal,
   type GoalType,
   type Milestone,
 } from "@/lib/data/domains/goals";
 import { MilestoneList } from "@/components/details/parts";
+import { cn } from "@/lib/utils";
 
 export function GoalForm(props: {
   open: boolean;
@@ -28,6 +30,7 @@ function GoalFormInner({
   onClose,
   goal,
   initialPeriod,
+  initialNorthStarId,
   defaultTargetYear,
 }: {
   open: boolean;
@@ -38,15 +41,40 @@ function GoalFormInner({
   initialNorthStarId?: string;
   defaultTargetYear?: number;
 }) {
-  const { addGoal, updateGoal, deleteGoal } = useGoalsData();
+  const { goals, addGoal, updateGoal, deleteGoal } = useGoalsData();
+
+  const userCategories = goals.filter((g) => g.type === "north_star");
+  const categories = [
+    ...userCategories.map((g) => ({
+      id: g.id,
+      title: g.title,
+      color: g.customCategoryColor || "#b57edc",
+    })),
+    ...NORTH_STAR_PRESETS.filter(
+      (p) => !userCategories.some((u) => u.id === p.id || u.title.toLowerCase() === p.title.toLowerCase()),
+    ).map((p) => ({
+      id: p.id,
+      title: p.title,
+      color: p.color,
+    })),
+  ];
+
+  const defaultCategory =
+    goal?.northStarId ??
+    initialNorthStarId ??
+    goal?.category ??
+    categories[0]?.id ??
+    "personal_growth";
 
   const [title, setTitle] = useState(goal?.title ?? "");
+  const [categoryId, setCategoryId] = useState(defaultCategory);
   const [end, setEnd] = useState(goal?.end ?? initialPeriod?.end ?? "");
   const [milestones, setMilestones] = useState<Milestone[]>(goal?.milestones ? [...goal.milestones] : []);
 
   const valid = title.trim().length > 0;
   const isDirty = Boolean(
     title.trim() !== (goal?.title ?? "") ||
+      categoryId !== defaultCategory ||
       end !== (goal?.end ?? initialPeriod?.end ?? "") ||
       milestones.length !== (goal?.milestones?.length ?? 0),
   );
@@ -66,11 +94,11 @@ function GoalFormInner({
       end: end || undefined,
       targetYear,
       manualProgress: goal?.manualProgress ?? 0,
-      category: goal?.category ?? "personal_growth",
+      category: categoryId,
       customCategoryColor: goal?.customCategoryColor,
       type: goal?.type ?? ("yearly_outcome" as GoalType),
       status: goal?.status ?? (goal?.completed ? "completed" : "active"),
-      northStarId: goal?.northStarId,
+      northStarId: categoryId,
       isCurrentFocus: goal?.isCurrentFocus ?? false,
       linkedOutcomeId: goal?.linkedOutcomeId,
       milestones,
@@ -101,6 +129,30 @@ function GoalFormInner({
             onChange={(e) => setTitle(e.target.value)}
             placeholder="What do you want to achieve?"
           />
+        </Field>
+
+        <Field label="Category">
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((cat) => {
+              const active = categoryId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryId(cat.id)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "bg-accent text-accent-fg"
+                      : "bg-surface-2 text-muted hover:text-text",
+                  )}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                  {cat.title}
+                </button>
+              );
+            })}
+          </div>
         </Field>
 
         <Field label="Target date (optional)">

@@ -1,22 +1,52 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import {
   useGoalsData,
+  NORTH_STAR_PRESETS,
+  getNorthStarMeta,
   goalYear,
   type Goal,
 } from "@/lib/data/domains/goals";
 import { GoalCard } from "@/components/goals/GoalCard";
 import { GoalForm } from "@/components/forms/GoalForm";
 import { GoalDetail } from "@/components/details/GoalDetail";
+import { Modal, Field, FormFooter, ColorDots, inputCls } from "@/components/ui/Modal";
 import { Hydrate } from "@/lib/hydration";
 import { cn } from "@/lib/utils";
 
 type Tab = "active" | "done";
 
-const isOutcomeGoal = (g: Goal) => g.type !== "north_star";
+interface CategoryMeta {
+  id: string;
+  title: string;
+  color: string;
+  isUserCreated: boolean;
+  sourceGoal?: Goal;
+}
+
+const CATEGORY_COLORS = [
+  "#7c9cf5",
+  "#5fb36a",
+  "#37c9b7",
+  "#d95f6a",
+  "#e0a34a",
+  "#b57edc",
+  "#f472b6",
+  "#9aa0aa",
+];
+
+const isOutcomeGoal = (g: Goal) => g.type !== "north_star" && g.type !== "monthly_outcome";
 const isDoneGoal = (g: Goal) => g.completed || g.status === "completed";
+
+const matchesCategory = (g: Goal, catId: string) => {
+  const target = catId.toLowerCase();
+  if (g.northStarId?.toLowerCase() === target) return true;
+  if (g.category?.toLowerCase() === target) return true;
+  const meta = getNorthStarMeta(g.northStarId || g.category);
+  return meta.id.toLowerCase() === target || meta.title.toLowerCase() === target;
+};
 
 const inYear = (g: Goal, year: number) => {
   const fallback = g.targetYear || goalYear(g);
@@ -28,16 +58,39 @@ const inYear = (g: Goal, year: number) => {
 };
 
 export default function GoalsPage() {
-  const { goals, addGoal, toggleMilestone, toggleGoalDone } = useGoalsData();
+  const { goals, addGoal, updateGoal, deleteGoal, toggleMilestone, toggleGoalDone } = useGoalsData();
 
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("active");
   const [creating, setCreating] = useState(false);
+  const [categoryModal, setCategoryModal] = useState<"new" | Goal | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const quickInputRef = useRef<HTMLInputElement>(null);
+
+  const userCategories = useMemo(() => goals.filter((g) => g.type === "north_star"), [goals]);
+
+  const categories: CategoryMeta[] = useMemo(() => {
+    const custom: CategoryMeta[] = userCategories.map((g) => ({
+      id: g.id,
+      title: g.title,
+      color: g.customCategoryColor || "#b57edc",
+      isUserCreated: true,
+      sourceGoal: g,
+    }));
+    const presets: CategoryMeta[] = NORTH_STAR_PRESETS.filter(
+      (p) => !userCategories.some((u) => u.id === p.id || u.title.toLowerCase() === p.title.toLowerCase()),
+    ).map((p) => ({
+      id: p.id,
+      title: p.title,
+      color: p.color,
+      isUserCreated: false,
+    }));
+    return [...custom, ...presets];
+  }, [userCategories]);
 
   const outcomeGoals = useMemo(() => goals.filter(isOutcomeGoal), [goals]);
   const activeGoals = useMemo(
@@ -49,7 +102,24 @@ export default function GoalsPage() {
     [outcomeGoals, selectedYear],
   );
 
-  const visibleGoals = tab === "active" ? activeGoals : doneGoals;
+  const tabGoals = tab === "active" ? activeGoals : doneGoals;
+
+  const visibleGoals = useMemo(
+    () => (selectedCategoryId ? tabGoals.filter((g) => matchesCategory(g, selectedCategoryId)) : tabGoals),
+    [tabGoals, selectedCategoryId],
+  );
+
+  const categoryFor = (g: Goal): { id: string; title: string; color: string } => {
+    const found = categories.find((c) => matchesCategory(g, c.id));
+    if (found) return { id: found.id, title: found.title, color: found.color };
+    const meta = getNorthStarMeta(g.northStarId || g.category, goals);
+    return { id: meta.id, title: meta.title, color: meta.color };
+  };
+
+  const selectedCategory = selectedCategoryId
+    ? categories.find((c) => c.id === selectedCategoryId)
+    : undefined;
+
   const openGoal = openId ? goals.find((g) => g.id === openId) : undefined;
 
   const submitQuickGoal = async (e: React.FormEvent) => {
@@ -58,12 +128,14 @@ export default function GoalsPage() {
     if (!title || busy) return;
     setBusy(true);
     try {
+      const catId = selectedCategoryId || categories[0]?.id || "personal_growth";
       await addGoal({
         title,
         type: "yearly_outcome",
         targetYear: selectedYear,
         status: "active",
-        category: "personal_growth",
+        category: catId,
+        northStarId: catId,
       });
       setQuickTitle("");
       quickInputRef.current?.focus();
@@ -122,24 +194,91 @@ export default function GoalsPage() {
           </button>
         </div>
 
-        {/* Status tabs */}
-        <div role="tablist" aria-label="Goal status" className="flex gap-5 border-b border-border/70">
-          {tabs.map((t) => (
+        {/* Category pill strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+          <button
+            type="button"
+            onClick={() => setSelectedCategoryId(null)}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors",
+              selectedCategoryId === null
+                ? "bg-accent text-accent-fg"
+                : "bg-surface-2/70 text-muted hover:bg-surface-2 hover:text-text",
+            )}
+          >
+            All
+            {tabGoals.length > 0 && (
+              <span className={cn("text-[10.5px] tabular-nums", selectedCategoryId === null ? "opacity-75" : "text-faint")}>
+                {tabGoals.length}
+              </span>
+            )}
+          </button>
+
+          {categories.map((cat) => {
+            const count = tabGoals.filter((g) => matchesCategory(g, cat.id)).length;
+            const active = selectedCategoryId === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategoryId(active ? null : cat.id)}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors",
+                  active
+                    ? "bg-accent text-accent-fg"
+                    : "bg-surface-2/70 text-muted hover:bg-surface-2 hover:text-text",
+                )}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
+                <span>{cat.title}</span>
+                {count > 0 && (
+                  <span className={cn("text-[10.5px] tabular-nums", active ? "opacity-75" : "text-faint")}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setCategoryModal("new")}
+            className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-[11.5px] font-medium text-faint transition-colors hover:border-border-strong hover:text-text"
+          >
+            <Plus className="h-3 w-3" /> Category
+          </button>
+        </div>
+
+        {/* Status tabs + optional edit selected custom category */}
+        <div className="flex items-center justify-between gap-3 border-b border-border/70">
+          <div role="tablist" aria-label="Goal status" className="flex gap-5">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                type="button"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={cn(
+                  "-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-[13px] font-medium transition-colors",
+                  tab === t.id ? "border-text text-text" : "border-transparent text-muted hover:text-text",
+                )}
+              >
+                {t.label}
+                {t.count > 0 && <span className="text-[11px] tabular-nums text-faint">{t.count}</span>}
+              </button>
+            ))}
+          </div>
+
+          {selectedCategory?.isUserCreated && selectedCategory.sourceGoal && (
             <button
-              key={t.id}
-              role="tab"
               type="button"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-[13px] font-medium transition-colors",
-                tab === t.id ? "border-text text-text" : "border-transparent text-muted hover:text-text",
-              )}
+              onClick={() => setCategoryModal(selectedCategory.sourceGoal!)}
+              className="mb-1.5 flex items-center gap-1 text-[11.5px] text-faint hover:text-text"
             >
-              {t.label}
-              {t.count > 0 && <span className="text-[11px] tabular-nums text-faint">{t.count}</span>}
+              <Pencil className="h-3 w-3" /> Edit category
             </button>
-          ))}
+          )}
         </div>
 
         {/* Inline quick add */}
@@ -153,7 +292,11 @@ export default function GoalsPage() {
               ref={quickInputRef}
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder={`Add a goal for ${selectedYear}…`}
+              placeholder={
+                selectedCategory
+                  ? `Add a goal in ${selectedCategory.title}…`
+                  : `Add a goal for ${selectedYear}…`
+              }
               aria-label={`Add a goal for ${selectedYear}`}
               enterKeyHint="done"
               className="min-w-0 flex-1 bg-transparent py-1.5 text-[14px] text-text outline-none placeholder:text-faint"
@@ -171,7 +314,7 @@ export default function GoalsPage() {
         {/* Goals grid */}
         {visibleGoals.length === 0 ? (
           <p className="py-12 text-center text-[13px] text-faint">
-            {tab === "active" ? `No active goals for ${selectedYear}.` : `No completed goals for ${selectedYear}.`}
+            {tab === "active" ? "No active goals here." : "No completed goals here."}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
@@ -179,6 +322,8 @@ export default function GoalsPage() {
               <GoalCard
                 key={g.id}
                 goal={g}
+                northStarMeta={categoryFor(g)}
+                showDirection={selectedCategoryId === null}
                 onOpen={(goal) => setOpenId(goal.id)}
                 onToggleMilestone={toggleMilestone}
                 onToggleDone={(goal) => toggleGoalDone(goal.id)}
@@ -192,9 +337,105 @@ export default function GoalsPage() {
         open={creating}
         onClose={() => setCreating(false)}
         defaultTargetYear={selectedYear}
+        initialNorthStarId={selectedCategoryId ?? undefined}
       />
 
       <GoalDetail goal={openGoal} onClose={() => setOpenId(null)} />
+
+      <GoalCategoryModal
+        target={categoryModal}
+        onClose={() => setCategoryModal(null)}
+        onSave={async (title, color, existing) => {
+          if (existing) {
+            await updateGoal(existing.id, { title, customCategoryColor: color });
+          } else {
+            const created = await addGoal({
+              title,
+              type: "north_star",
+              category: "north_star",
+              customCategoryColor: color,
+              status: "active",
+            });
+            if (created?.id) setSelectedCategoryId(created.id);
+          }
+          setCategoryModal(null);
+        }}
+        onDelete={async (existing) => {
+          await deleteGoal(existing.id);
+          if (selectedCategoryId === existing.id) setSelectedCategoryId(null);
+          setCategoryModal(null);
+        }}
+      />
     </Hydrate>
+  );
+}
+
+function GoalCategoryModal({
+  target,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  target: "new" | Goal | null;
+  onClose: () => void;
+  onSave: (title: string, color: string, existing?: Goal) => Promise<void>;
+  onDelete: (existing: Goal) => Promise<void>;
+}) {
+  if (!target) return null;
+  const existing = target === "new" ? undefined : target;
+  return (
+    <GoalCategoryModalInner
+      key={existing?.id ?? "new"}
+      existing={existing}
+      onClose={onClose}
+      onSave={onSave}
+      onDelete={onDelete}
+    />
+  );
+}
+
+function GoalCategoryModalInner({
+  existing,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  existing?: Goal;
+  onClose: () => void;
+  onSave: (title: string, color: string, existing?: Goal) => Promise<void>;
+  onDelete: (existing: Goal) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [color, setColor] = useState(existing?.customCategoryColor ?? CATEGORY_COLORS[0]);
+
+  return (
+    <Modal open={true} onClose={onClose} title={existing ? "Edit category" : "New category"}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!title.trim()) return;
+          void onSave(title.trim(), color, existing);
+        }}
+        className="space-y-4"
+      >
+        <Field label="Name">
+          <input
+            autoFocus
+            className={inputCls}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Health, Career, Deen"
+          />
+        </Field>
+        <Field label="Color">
+          <ColorDots colors={CATEGORY_COLORS} value={color} onChange={setColor} />
+        </Field>
+        <FormFooter
+          submitLabel={existing ? "Save" : "Add category"}
+          disabled={!title.trim()}
+          onDelete={existing ? () => void onDelete(existing) : undefined}
+        />
+      </form>
+    </Modal>
   );
 }

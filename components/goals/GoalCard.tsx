@@ -19,6 +19,8 @@ interface GoalCardProps {
 
 export function GoalCard({
   goal,
+  northStarMeta,
+  showDirection = true,
   onOpen,
   onToggleMilestone,
   onToggleDone,
@@ -29,6 +31,7 @@ export function GoalCard({
   const next = nextMilestone(goal);
   const isDone = goal.completed || goal.status === "completed";
   const progress = isDone ? 100 : goalProgress(goal);
+  const color = northStarMeta?.color || "var(--accent)";
 
   return (
     <article
@@ -44,21 +47,29 @@ export function GoalCard({
         }
       }}
       className={cn(
-        "card card-hover group relative flex cursor-pointer flex-col gap-3.5 p-4 sm:p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "card card-hover group relative flex cursor-pointer flex-col gap-3 p-4 sm:p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isDone && "opacity-75",
         className,
       )}
     >
-      {/* Title + quick done toggle */}
+      {/* Category + Title + quick done toggle */}
       <div className="flex items-start justify-between gap-3">
-        <h3
-          className={cn(
-            "font-display text-[15.5px] sm:text-[16.5px] font-semibold leading-snug tracking-tight text-text",
-            isDone && "text-muted line-through decoration-faint",
+        <div className="min-w-0 space-y-1">
+          {showDirection && northStarMeta?.title && (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-faint">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+              <span className="truncate">{northStarMeta.title}</span>
+            </span>
           )}
-        >
-          {goal.title}
-        </h3>
+          <h3
+            className={cn(
+              "font-display text-[15.5px] sm:text-[16.5px] font-semibold leading-snug tracking-tight text-text",
+              isDone && "text-muted line-through decoration-faint",
+            )}
+          >
+            {goal.title}
+          </h3>
+        </div>
 
         {onToggleDone && (
           <button
@@ -109,7 +120,7 @@ export function GoalCard({
         </div>
         <ProgressBar
           value={progress}
-          color={isDone ? "var(--success)" : "var(--accent)"}
+          color={isDone ? "var(--success)" : color}
           label={`${goal.title} progress`}
         />
       </div>
